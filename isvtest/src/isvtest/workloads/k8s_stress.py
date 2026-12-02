@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import subprocess
 import time
 import uuid
@@ -28,12 +29,12 @@ from isvtest.config.settings import (
 )
 from isvtest.core.k8s import (
     NODE_PINNING_NODE_NAME,
-    NODE_PINNING_NODE_SELECTOR,
     get_gpu_nodes,
     get_kubectl_base_shell,
     get_kubectl_command,
     get_node_gpu_count,
     node_pinning_mode,
+    node_pinning_spec,
 )
 from isvtest.core.workload import BaseWorkloadCheck
 
@@ -204,10 +205,10 @@ class K8sGpuStressWorkload(BaseWorkloadCheck):
 
         env_section = "\n".join(env_vars)
         runtime_class_line = f"  runtimeClassName: {runtime_class_name}\n" if runtime_class_name else ""
-        if node_pinning == NODE_PINNING_NODE_SELECTOR:
-            placement_lines = f"  nodeSelector:\n    kubernetes.io/hostname: {node_name}\n"
-        else:
-            placement_lines = f"  nodeName: {node_name}\n"
+        # JSON is valid YAML, so each placement field renders as one flow-style line.
+        placement_lines = "".join(
+            f"  {key}: {json.dumps(value)}\n" for key, value in node_pinning_spec(node_name, node_pinning).items()
+        )
 
         pod_yaml = f"""apiVersion: v1
 kind: Pod

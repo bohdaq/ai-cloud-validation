@@ -685,9 +685,17 @@ def test_node_pinning_defaults_to_node_name() -> None:
     from isvtest.core.k8s import node_pinning_mode, node_pinning_spec
 
     assert node_pinning_spec("n1", node_pinning_mode({})) == {"nodeName": "n1"}
-    assert node_pinning_spec("n1", node_pinning_mode({"node_pinning": "node_selector"})) == {
-        "nodeSelector": {"kubernetes.io/hostname": "n1"}
-    }
+
+
+def test_node_affinity_pinning_matches_the_node_name_not_the_hostname_label() -> None:
+    """A node named gpu01.example.com may carry hostname label gpu01; the affinity matches metadata.name."""
+    from isvtest.core.k8s import node_pinning_mode, node_pinning_spec
+
+    spec = node_pinning_spec("gpu01.example.com", node_pinning_mode({"node_pinning": "node_affinity"}))
+    assert "nodeName" not in spec
+    assert "nodeSelector" not in spec
+    terms = spec["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
+    assert terms == [{"matchFields": [{"key": "metadata.name", "operator": "In", "values": ["gpu01.example.com"]}]}]
 
 
 def test_node_pinning_rejects_unknown_mode() -> None:
@@ -696,4 +704,4 @@ def test_node_pinning_rejects_unknown_mode() -> None:
     from isvtest.core.k8s import node_pinning_mode
 
     with pytest.raises(ValueError):
-        node_pinning_mode({"node_pinning": "affinity"})
+        node_pinning_mode({"node_pinning": "node_selector"})
